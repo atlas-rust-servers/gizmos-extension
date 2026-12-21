@@ -70,6 +70,19 @@ internal static class CommandBuilder
         return result;
     }
 
+    // Mono formats each StringBuilder.Append(float) through a temporary string.
+    // White and axis-aligned offsets account for most components of text labels.
+    private static void AppendComponent(StringBuilder sb, float value, char delimiter)
+    {
+        if (value == 1f)
+            sb.Append('1');
+        else if (Unsafe.As<float, int>(ref value) == 0) // Preserve the runtime formatting of negative zero.
+            sb.Append('0');
+        else
+            sb.Append(value);
+        sb.Append(delimiter);
+    }
+
     /// <summary>
     /// Similar to <see cref="ConsoleSystem.BuildCommand"/>.
     /// </summary>
@@ -80,12 +93,19 @@ internal static class CommandBuilder
         if (typeof(T) == typeof(Color))
         {
             Color c = Unsafe.As<T, Color>(ref value);
-            sb.Append('"').Append(c.r).Append(',').Append(c.g).Append(',').Append(c.b).Append(',').Append(c.a).Append('"');
+            sb.Append('"');
+            AppendComponent(sb, c.r, ',');
+            AppendComponent(sb, c.g, ',');
+            AppendComponent(sb, c.b, ',');
+            AppendComponent(sb, c.a, '"');
         }
         else if (typeof(T) == typeof(Vector3))
         {
             Vector3 v = Unsafe.As<T, Vector3>(ref value);
-            sb.Append('"').Append(v.x).Append(',').Append(v.y).Append(',').Append(v.z).Append('"');
+            sb.Append('"');
+            AppendComponent(sb, v.x, ',');
+            AppendComponent(sb, v.y, ',');
+            AppendComponent(sb, v.z, '"');
         }
         else if (typeof(T) == typeof(string))
         {
@@ -98,17 +118,17 @@ internal static class CommandBuilder
         else if (typeof(T) == typeof(float))
         {
             float f = Unsafe.As<T, float>(ref value);
-            sb.QuoteSafe(f.ToString(CultureInfo.InvariantCulture));
+            sb.QuoteSafe(f == 1f ? "1" : f.ToString(CultureInfo.InvariantCulture));
         }
         else if (typeof(T) == typeof(bool))
         {
             bool b = Unsafe.As<T, bool>(ref value);
-            sb.QuoteSafe(b.ToString());
+            sb.Append(b ? "\"True\"" : "\"False\"");
         }
         else if (typeof(T) == typeof(NetworkableId))
         {
             NetworkableId id = Unsafe.As<T, NetworkableId>(ref value);
-            sb.QuoteSafe(id.ToString());
+            sb.QuoteSafe(id.Value == 0 ? "0" : id.ToString());
         }
         else
         {
